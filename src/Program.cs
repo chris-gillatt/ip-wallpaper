@@ -37,6 +37,7 @@ namespace IpWallpaper
         private readonly HttpClient http;
         private readonly NetworkProbe probe;
         private readonly NotifyIcon tray;
+        private readonly Icon trayIcon;
         private readonly ContextMenuStrip menu;
         private readonly ToolStripMenuItem refresh;
         private readonly Timer pollTimer;
@@ -63,7 +64,8 @@ namespace IpWallpaper
             ConfigureVpnMenu();
             menu.Items.Add("Exit", null, delegate { ExitThread(); });
 
-            tray = new NotifyIcon { Icon = SystemIcons.Information, Text = "IP Wallpaper", ContextMenuStrip = menu, Visible = true };
+            trayIcon = Icon.ExtractAssociatedIcon(Application.ExecutablePath);
+            tray = new NotifyIcon { Icon = trayIcon ?? SystemIcons.Application, Text = "IP Wallpaper", ContextMenuStrip = menu, Visible = true };
             tray.DoubleClick += async delegate { await RefreshAsync(); };
 
             desktopTimer = new Timer { Interval = 2000 };
@@ -178,6 +180,8 @@ namespace IpWallpaper
             desktopTimer.Dispose();
             tray.Visible = false;
             tray.Dispose();
+            if (trayIcon != null)
+                trayIcon.Dispose();
             menu.Dispose();
             if (card != null)
                 card.Dispose();

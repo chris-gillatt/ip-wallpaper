@@ -40,9 +40,10 @@ using System.Reflection;
     $sources = Get-ChildItem -LiteralPath (Join-Path $PSScriptRoot 'src') -Filter '*.cs' -File |
         ForEach-Object FullName
     $manifest = Join-Path $PSScriptRoot 'src\app.manifest'
+    $icon = Join-Path $PSScriptRoot 'assets\IpWallpaper.ico'
     $compilerArgs = @(
         '/nologo', '/target:winexe', '/optimize+', '/warnaserror+'
-        "/out:$compiled", "/win32manifest:$manifest"
+        "/out:$compiled", "/win32manifest:$manifest", "/win32icon:$icon"
         '/reference:System.Drawing.dll', '/reference:System.Windows.Forms.dll'
         '/reference:System.Net.Http.dll', '/reference:System.Web.Extensions.dll'
         $metadata
