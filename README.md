@@ -36,7 +36,7 @@ The default version comes from [VERSION](VERSION). The project uses [Semantic Ve
 Use `-Version` for a one-off build.
 
 ```powershell
-powershell.exe -NoProfile -ExecutionPolicy Bypass -File .\build.ps1 -Version 0.0.2-rc.1
+powershell.exe -NoProfile -ExecutionPolicy Bypass -File .\build.ps1 -Version 0.0.3-rc.1
 ```
 
 For a release, update and commit `VERSION` with the source changes, build and test that version, then tag the commit as `v<version>`. Attach `build\<version>\IpWallpaper.exe` to the matching GitHub release so it can be downloaded on its own.
