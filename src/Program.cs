@@ -1,0 +1,176 @@
+﻿using System;
+using System.Drawing;
+using System.IO;
+using System.Net;
+using System.Net.Http;
+using System.Threading;
+using System.Threading.Tasks;
+using System.Windows.Forms;
+using Timer = System.Windows.Forms.Timer;
+
+namespace IpWallpaper
+{
+    internal static class Program
+    {
+        [STAThread]
+        private static void Main()
+        {
+            bool firstInstance;
+            using (var instance = new Mutex(true, @"Local\IpWallpaper", out firstInstance))
+            {
+                if (!firstInstance)
+                    return;
+
+                ServicePointManager.SecurityProtocol = SecurityProtocolType.Tls12;
+                Application.EnableVisualStyles();
+                Application.SetCompatibleTextRenderingDefault(false);
+                using (var app = new WallpaperApp())
+                    Application.Run(app);
+            }
+        }
+    }
+
+    internal sealed partial class WallpaperApp : ApplicationContext
+    {
+        private static readonly Color Neutral = Color.FromArgb(181, 199, 217);
+        private static readonly Color Amber = Color.FromArgb(255, 211, 133);
+        private readonly HttpClient http;
+        private readonly NetworkProbe probe;
+        private readonly NotifyIcon tray;
+        private readonly ContextMenuStrip menu;
+        private readonly ToolStripMenuItem refresh;
+        private readonly Timer pollTimer;
+        private readonly Timer desktopTimer;
+        private DesktopCard card;
+        private IntPtr desktop;
+        private bool checking;
+        private bool closing;
+        private string address;
+        private string status = "Checking public IP";
+        private Color statusColor = Neutral;
+
+        public WallpaperApp()
+        {
+            http = new HttpClient(new HttpClientHandler { UseProxy = false, AllowAutoRedirect = false });
+            http.Timeout = TimeSpan.FromSeconds(8);
+            probe = new NetworkProbe(http);
+
+            menu = new ContextMenuStrip();
+            refresh = (ToolStripMenuItem)menu.Items.Add("Refresh now", null, async delegate { await RefreshAsync(); });
+            ConfigureVpnMenu();
+            menu.Items.Add("Exit", null, delegate { ExitThread(); });
+
+            tray = new NotifyIcon { Icon = SystemIcons.Information, Text = "IP Wallpaper", ContextMenuStrip = menu, Visible = true };
+            tray.DoubleClick += async delegate { await RefreshAsync(); };
+
+            desktopTimer = new Timer { Interval = 2000 };
+            desktopTimer.Tick += delegate { PlaceCard(); };
+            desktopTimer.Start();
+
+            pollTimer = new Timer { Interval = 30000 };
+            pollTimer.Tick += async delegate { await RefreshAsync(); };
+            pollTimer.Start();
+
+            // Begin the first check after WinForms starts pumping messages.
+            Application.Idle += Start;
+        }
+
+        private async void Start(object sender, EventArgs args)
+        {
+            Application.Idle -= Start;
+            PlaceCard();
+            await RefreshAsync();
+        }
+
+        private void PlaceCard()
+        {
+            IntPtr view = DesktopCard.FindDesktopView();
+            if (view != desktop || (card != null && !card.IsHandleCreated))
+            {
+                if (card != null)
+                    card.Dispose();
+                desktop = view;
+                card = view == IntPtr.Zero ? null : new DesktopCard(view);
+                Render();
+            }
+
+            if (card != null)
+                card.Place();
+        }
+
+        private void Render()
+        {
+            if (card != null)
+                card.ShowReading(address ?? (checking ? "Checking..." : "Unavailable"), status, statusColor);
+        }
+
+        private async Task RefreshAsync()
+        {
+            if (checking || closing)
+                return;
+
+            checking = true;
+            refresh.Enabled = false;
+            try
+            {
+                address = await probe.ReadPublicAddressAsync();
+                if (!closing)
+                    await CheckVpnAsync();
+            }
+            catch (HttpRequestException)
+            {
+                PublicCheckFailed();
+            }
+            catch (OperationCanceledException)
+            {
+                PublicCheckFailed();
+            }
+            catch (InvalidDataException)
+            {
+                PublicCheckFailed();
+            }
+            finally
+            {
+                checking = false;
+                if (!closing)
+                {
+                    refresh.Enabled = true;
+                    UpdateVpnMenu();
+                    Render();
+                }
+            }
+        }
+
+        private void PublicCheckFailed()
+        {
+            address = null;
+            status = "Public IP check failed";
+            statusColor = Amber;
+        }
+
+        partial void ConfigureVpnMenu();
+        partial void UpdateVpnMenu();
+
+        private Task CheckVpnAsync()
+        {
+            status = "Public IP checked";
+            statusColor = Neutral;
+            return Task.FromResult(0);
+        }
+
+        protected override void ExitThreadCore()
+        {
+            closing = true;
+            Application.Idle -= Start;
+            pollTimer.Dispose();
+            desktopTimer.Dispose();
+            tray.Visible = false;
+            tray.Dispose();
+            menu.Dispose();
+            if (card != null)
+                card.Dispose();
+            http.Dispose();
+            base.ExitThreadCore();
+        }
+    }
+}
