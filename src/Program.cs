@@ -42,6 +42,8 @@ namespace IpWallpaper
         private readonly ToolStripMenuItem refresh;
         private readonly Timer pollTimer;
         private readonly Timer desktopTimer;
+        private readonly Timer activityTimer;
+        private readonly NetworkActivity activity = new NetworkActivity();
         private DesktopCard card;
         private IntPtr desktop;
         private bool checking;
@@ -72,6 +74,10 @@ namespace IpWallpaper
             desktopTimer.Tick += delegate { PlaceCard(); };
             desktopTimer.Start();
 
+            activityTimer = new Timer { Interval = 1000 };
+            activityTimer.Tick += delegate { RefreshActivity(); };
+            activityTimer.Start();
+
             pollTimer = new Timer { Interval = 30000 };
             pollTimer.Tick += async delegate { await RefreshAsync(); };
             pollTimer.Start();
@@ -84,7 +90,15 @@ namespace IpWallpaper
         {
             Application.Idle -= Start;
             PlaceCard();
+            RefreshActivity();
             await RefreshAsync();
+        }
+
+        private void RefreshActivity()
+        {
+            activity.Sample();
+            if (card != null)
+                card.Invalidate();
         }
 
         private void PlaceCard()
@@ -95,7 +109,7 @@ namespace IpWallpaper
                 if (card != null)
                     card.Dispose();
                 desktop = view;
-                card = view == IntPtr.Zero ? null : new DesktopCard(view);
+                card = view == IntPtr.Zero ? null : new DesktopCard(view, activity);
                 Render();
             }
 
@@ -178,6 +192,7 @@ namespace IpWallpaper
             Application.Idle -= Start;
             pollTimer.Dispose();
             desktopTimer.Dispose();
+            activityTimer.Dispose();
             tray.Visible = false;
             tray.Dispose();
             if (trayIcon != null)

@@ -19,6 +19,10 @@ The result describes the public IPv4 route that reached ipify. When that route g
 
 The app checks [ipify](https://www.ipify.org/) over HTTPS at launch and every 30 seconds. **Refresh now** runs an immediate check. [ProxyCheck](https://proxycheck.io/api/) receives the observed public IPv4 and supplies both the VPN classification and ISP. The app caches results by address for 15 minutes when a VPN is detected, 30 minutes when one is not detected, and 5 minutes when classification is unavailable. The app checks a changed address immediately, unless rate limited or a recent result for that address already exists.
 
+## Network activity
+
+The download and upload graphs show the past minute on a shared scale, with current rates and byte totals since the app started. They use Windows counters for the adapter on the public IPv4 route, which includes local traffic on that adapter. Sampling runs once per second and sends no network requests.
+
 ## Build
 
 From the repository root, run the following command in Windows PowerShell. The in-box .NET Framework compiler builds the app without downloading packages. The execution-policy setting applies only to this build process.
