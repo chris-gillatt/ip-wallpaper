@@ -15,6 +15,7 @@ namespace IpWallpaper
         private readonly IntPtr desktop;
         private string address = "Checking...";
         private string status = "Waiting for public IP";
+        private string providerLine = "Checking ISP...";
         private Color statusColor = Color.FromArgb(163, 185, 207);
         private float scale = 1;
 
@@ -52,18 +53,19 @@ namespace IpWallpaper
             var work = Screen.PrimaryScreen.WorkingArea;
             int margin = Pixels(24);
             int width = Math.Min(Pixels(400), work.Width - 2 * margin);
-            int height = Pixels(138);
+            int height = Pixels(166);
             var origin = new Point(work.Right - margin - width, work.Top + margin);
             if (ScreenToClient(desktop, ref origin))
                 SetWindowPos(handle, IntPtr.Zero, origin.X, origin.Y, width, height,
                     ShowWithoutActivation | NoOwnerZOrder);
         }
 
-        public void ShowReading(string newAddress, string newStatus, Color newColor)
+        public void ShowReading(string newAddress, string newStatus, Color newColor, string newProviderLine)
         {
             address = newAddress;
             status = newStatus;
             statusColor = newColor;
+            providerLine = newProviderLine;
             Invalidate();
         }
 
@@ -82,6 +84,7 @@ namespace IpWallpaper
             DrawLine(graphics, "Public IPv4", 24, 15, 15, FontStyle.Regular, Color.FromArgb(181, 199, 217));
             DrawLine(graphics, address, 24, 36, 43, FontStyle.Bold, Color.White);
             DrawLine(graphics, status, 44, 99, 18, FontStyle.Bold, statusColor);
+            DrawLine(graphics, providerLine, 24, 130, 17, FontStyle.Regular, Color.FromArgb(181, 199, 217));
         }
 
         private void DrawLine(Graphics graphics, string value, int x, int y, int size, FontStyle style, Color color)

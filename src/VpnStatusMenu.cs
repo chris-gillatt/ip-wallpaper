@@ -1,6 +1,5 @@
 ﻿using System;
 using System.Drawing;
-using System.Threading.Tasks;
 using System.Windows.Forms;
 using Microsoft.Win32;
 
@@ -14,7 +13,6 @@ namespace IpWallpaper
         private ToolStripMenuItem remember;
         private ToolStripMenuItem forget;
         private string knownExit;
-        private VpnStatus lastDetection;
 
         private void ConfigureVpnMenu()
         {
@@ -65,26 +63,19 @@ namespace IpWallpaper
             await RefreshAsync();
         }
 
-        private async Task CheckVpnAsync()
-        {
-            lastDetection = address == knownExit
-                ? VpnStatus.Unavailable : await probe.ReadVpnStatusAsync(address);
-            ShowVpnStatus();
-        }
-
         private void ShowVpnStatus()
         {
-            if (address == knownExit)
+            if (address != null && address == knownExit)
             {
                 status = "Known VPN exit";
                 statusColor = Green;
             }
-            else if (lastDetection == VpnStatus.Detected)
+            else if (details.Vpn == VpnStatus.Detected)
             {
                 status = "VPN exit detected";
                 statusColor = Green;
             }
-            else if (lastDetection == VpnStatus.NotDetected)
+            else if (details.Vpn == VpnStatus.NotDetected)
             {
                 status = knownExit == null ? "VPN not detected" : "VPN exit unrecognised";
                 statusColor = Amber;

@@ -1,12 +1,12 @@
 ﻿# IP Wallpaper
 
-IP Wallpaper shows your public IPv4 address in large type in the upper-right corner of the primary Windows desktop. The card sits on the desktop alongside the icons and leaves your wallpaper and Spotlight settings intact. Right-click the **IP Wallpaper** notification-area icon for controls.
+IP Wallpaper shows your public IPv4 address in large type in the upper-right corner of the primary Windows desktop, along with VPN status and the reported ISP. The card sits on the desktop alongside the icons and leaves your wallpaper and Spotlight settings intact. Right-click the **IP Wallpaper** notification-area icon for controls.
 
 ## Try the app
 
 Double-click **Test in Windows Sandbox.wsb** to run the built app in Windows Sandbox. It maps `C:\git\ip-wallpaper\bin` read-only. If the folder is missing, build the app first.
 
-For the host desktop, run `bin\IpWallpaper.exe` once the build has a trusted signature. Smart App Control on this machine blocks the unsigned executable. IP Wallpaper requires no administrator rights, and it starts only when launched. Choose **Exit** from the tray menu to close it.
+For the host desktop, run `bin\IpWallpaper.exe`. If Smart App Control blocks the unsigned build, use the Windows Sandbox launcher. IP Wallpaper requires no administrator rights, and it starts only when launched. Choose **Exit** from the tray menu to close it.
 
 ## Check VPN status
 
@@ -15,9 +15,9 @@ For the host desktop, run `bin\IpWallpaper.exe` once the build has a trusted sig
 - **VPN not detected** or **VPN exit unrecognised** means the service did not classify the address as a VPN exit and it did not match any saved exit. Private or newly assigned exits may be absent from the service.
 - **VPN status unavailable** means a classification could not be retrieved. If the public IP check itself fails, the card clears the address and shows **Public IP check failed**.
 
-The result describes the public IPv4 route that reached ipify. VPN recognition is evidence about that exit and cannot verify other destinations, IPv6, or split-tunnel traffic. Windows Sandbox reports the public route it sees itself.
+The result describes the public IPv4 route that reached ipify. When that route goes through a VPN, the ISP line can show the exit's hosting provider. VPN recognition is evidence about that exit and cannot verify other destinations, IPv6, or split-tunnel traffic. Windows Sandbox reports the public route it sees itself.
 
-The app checks [ipify](https://www.ipify.org/) over HTTPS at launch and every 30 seconds. **Refresh now** runs an immediate check. [ProxyCheck](https://proxycheck.io/api/) receives the observed public IPv4 to classify it. The app reuses recent results for the same address for 15 minutes when a VPN is detected and 30 minutes otherwise, so it stays within the anonymous service's limits when the address is stable. The app checks a changed address immediately, unless rate limited or a recent result for that address already exists.
+The app checks [ipify](https://www.ipify.org/) over HTTPS at launch and every 30 seconds. **Refresh now** runs an immediate check. [ProxyCheck](https://proxycheck.io/api/) receives the observed public IPv4 and supplies both the VPN classification and ISP. The app caches results by address for 15 minutes when a VPN is detected, 30 minutes when one is not detected, and 5 minutes when classification is unavailable. The app checks a changed address immediately, unless rate limited or a recent result for that address already exists.
 
 ## Build
 

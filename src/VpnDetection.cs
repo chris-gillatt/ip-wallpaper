@@ -13,28 +13,40 @@ namespace IpWallpaper
         Detected
     }
 
+    internal struct IpDetails
+    {
+        public readonly VpnStatus Vpn;
+        public readonly string Provider;
+
+        public IpDetails(VpnStatus vpn, string provider)
+        {
+            Vpn = vpn;
+            Provider = provider;
+        }
+    }
+
     internal sealed partial class NetworkProbe
     {
         private sealed class CachedDetection
         {
-            public VpnStatus Status;
+            public IpDetails Details;
             public DateTimeOffset Expires;
         }
 
         private readonly Dictionary<string, CachedDetection> detections = new Dictionary<string, CachedDetection>();
         private DateTimeOffset retryAfter;
 
-        public async Task<VpnStatus> ReadVpnStatusAsync(string address)
+        public async Task<IpDetails> ReadIpDetailsAsync(string address)
         {
             var now = DateTimeOffset.UtcNow;
             CachedDetection cached;
             if (detections.TryGetValue(address, out cached) && cached.Expires > now)
-                return cached.Status;
+                return cached.Details;
 
             if (retryAfter > now)
-                return VpnStatus.Unavailable;
+                return default(IpDetails);
 
-            VpnStatus status = VpnStatus.Unavailable;
+            IpDetails details = default(IpDetails);
             try
             {
                 using (var response = await http.GetAsync("https://proxycheck.io/v3/" + address))
@@ -48,7 +60,7 @@ namespace IpWallpaper
                     }
 
                     if (response.IsSuccessStatusCode)
-                        status = ParseDetection(await response.Content.ReadAsStringAsync(), address);
+                        details = ParseIpDetails(await response.Content.ReadAsStringAsync(), address);
                 }
             }
             catch (HttpRequestException)
@@ -60,8 +72,8 @@ namespace IpWallpaper
                 // A timed-out lookup is also an unavailable classification.
             }
 
-            var expires = now.AddMinutes(status == VpnStatus.Detected ? 15 : 30);
-            if (status == VpnStatus.Unavailable)
+            var expires = now.AddMinutes(details.Vpn == VpnStatus.Detected ? 15 : 30);
+            if (details.Vpn == VpnStatus.Unavailable)
                 expires = now.AddMinutes(5);
 
             // Drop expired entries periodically without discarding a recent result when the IP flips.
@@ -75,11 +87,11 @@ namespace IpWallpaper
                     detections.Remove(key);
             }
 
-            detections[address] = new CachedDetection { Status = status, Expires = expires };
-            return status;
+            detections[address] = new CachedDetection { Details = details, Expires = expires };
+            return details;
         }
 
-        internal static VpnStatus ParseDetection(string json, string address)
+        internal static IpDetails ParseIpDetails(string json, string address)
         {
             try
             {
@@ -87,24 +99,33 @@ namespace IpWallpaper
                 object status;
                 if (result == null || !result.TryGetValue("status", out status) ||
                     (!Equals(status, "ok") && !Equals(status, "warning")))
-                    return VpnStatus.Unavailable;
+                    return default(IpDetails);
 
                 var ip = ReadObject(result, address);
+                var network = ReadObject(ip, "network");
+                string provider = ReadName(network, "provider") ?? ReadName(network, "organisation");
                 var detections = ReadObject(ip, "detections");
                 object value;
-                if (detections == null || !detections.TryGetValue("vpn", out value) || !(value is bool))
-                    return VpnStatus.Unavailable;
-
-                return (bool)value ? VpnStatus.Detected : VpnStatus.NotDetected;
+                VpnStatus vpn = VpnStatus.Unavailable;
+                if (detections != null && detections.TryGetValue("vpn", out value) && value is bool)
+                    vpn = (bool)value ? VpnStatus.Detected : VpnStatus.NotDetected;
+                return new IpDetails(vpn, provider);
             }
             catch (ArgumentException)
             {
-                return VpnStatus.Unavailable;
+                return default(IpDetails);
             }
             catch (InvalidOperationException)
             {
-                return VpnStatus.Unavailable;
+                return default(IpDetails);
             }
+        }
+
+        private static string ReadName(Dictionary<string, object> parent, string key)
+        {
+            object value;
+            string name = parent != null && parent.TryGetValue(key, out value) ? value as string : null;
+            return string.IsNullOrWhiteSpace(name) ? null : name.Trim();
         }
 
         private static Dictionary<string, object> ReadObject(Dictionary<string, object> parent, string key)

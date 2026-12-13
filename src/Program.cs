@@ -47,6 +47,8 @@ namespace IpWallpaper
         private bool closing;
         private string address;
         private bool hasChecked;
+        private IpDetails details;
+        private string providerLine = "Checking ISP...";
         private string status = "Checking public IP";
         private Color statusColor = Neutral;
 
@@ -102,7 +104,7 @@ namespace IpWallpaper
         private void Render()
         {
             if (card != null)
-                card.ShowReading(address ?? (hasChecked ? "Unavailable" : "Checking..."), status, statusColor);
+                card.ShowReading(address ?? (hasChecked ? "Unavailable" : "Checking..."), status, statusColor, providerLine);
         }
 
         private async Task RefreshAsync()
@@ -119,12 +121,20 @@ namespace IpWallpaper
                 if (address != observed && !closing)
                 {
                     address = observed;
+                    details = default(IpDetails);
+                    providerLine = "Checking ISP...";
                     status = "Checking VPN exit";
                     statusColor = Neutral;
+                    if (address == knownExit)
+                        ShowVpnStatus();
                     Render();
                 }
                 if (!closing)
-                    await CheckVpnAsync();
+                {
+                    details = await probe.ReadIpDetailsAsync(address);
+                    providerLine = details.Provider == null ? "ISP unavailable" : "ISP: " + details.Provider;
+                    ShowVpnStatus();
+                }
             }
             catch (HttpRequestException)
             {
@@ -154,6 +164,8 @@ namespace IpWallpaper
         private void PublicCheckFailed()
         {
             address = null;
+            details = default(IpDetails);
+            providerLine = "ISP unavailable";
             status = "Public IP check failed";
             statusColor = Amber;
         }
