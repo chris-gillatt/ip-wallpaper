@@ -21,6 +21,7 @@ namespace IpWallpaper
         {
             using (var request = new HttpRequestMessage(HttpMethod.Get, "https://api.ipify.org/"))
             {
+                request.Headers.ConnectionClose = true;
                 request.Headers.CacheControl = new CacheControlHeaderValue { NoCache = true };
                 using (var response = await http.SendAsync(request))
                 {
