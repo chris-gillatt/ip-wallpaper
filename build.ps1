@@ -1,16 +1,82 @@
-﻿$ErrorActionPreference = 'Stop'
-$framework = Join-Path ([Runtime.InteropServices.RuntimeEnvironment]::GetRuntimeDirectory()) 'csc.exe'
-if (!(Test-Path -LiteralPath $framework)) {
+﻿param(
+    [string]$Version = (Get-Content -LiteralPath (Join-Path $PSScriptRoot 'VERSION') -Raw).Trim()
+)
+
+$ErrorActionPreference = 'Stop'
+if ($Version -notmatch '^(0|[1-9][0-9]{0,4})\.(0|[1-9][0-9]{0,4})\.(0|[1-9][0-9]{0,4})$' -or
+    ($Version.Split('.') | Where-Object { [int]$_ -gt 65534 })) {
+    throw 'Use a version in major.minor.patch format, with each number between 0 and 65534.'
+}
+
+$compiler = Join-Path ([Runtime.InteropServices.RuntimeEnvironment]::GetRuntimeDirectory()) 'csc.exe'
+if (!(Test-Path -LiteralPath $compiler -PathType Leaf)) {
     throw 'Run this script with Windows PowerShell (powershell.exe).'
 }
-$output = Join-Path $PSScriptRoot 'bin'
+
+$output = Join-Path (Join-Path $PSScriptRoot 'build') $Version
 New-Item -ItemType Directory -Path $output -Force | Out-Null
-$sources = Get-ChildItem (Join-Path $PSScriptRoot 'src') -Filter '*.cs' |
-    ForEach-Object FullName
+$stage = Join-Path $output ('.compile-' + [Guid]::NewGuid().ToString('N'))
+New-Item -ItemType Directory -Path $stage | Out-Null
+$metadata = Join-Path $stage 'AssemblyInfo.cs'
+$compiled = Join-Path $stage 'IpWallpaper.exe'
+$previous = Join-Path $stage 'Previous.exe'
 $executable = Join-Path $output 'IpWallpaper.exe'
-$manifest = Join-Path $PSScriptRoot 'src\app.manifest'
-& $framework /nologo /target:winexe /optimize+ /warnaserror+ "/out:$executable" "/win32manifest:$manifest" /reference:System.Drawing.dll /reference:System.Windows.Forms.dll /reference:System.Net.Http.dll /reference:System.Web.Extensions.dll $sources
-if ($LASTEXITCODE -ne 0) {
-    throw "Compilation failed with exit code $LASTEXITCODE."
+
+try {
+    @"
+using System.Reflection;
+[assembly: AssemblyTitle("IP Wallpaper")]
+[assembly: AssemblyProduct("IP Wallpaper")]
+[assembly: AssemblyVersion("$Version.0")]
+[assembly: AssemblyFileVersion("$Version.0")]
+[assembly: AssemblyInformationalVersion("$Version")]
+"@ | Set-Content -LiteralPath $metadata -Encoding UTF8
+
+    $sources = Get-ChildItem -LiteralPath (Join-Path $PSScriptRoot 'src') -Filter '*.cs' -File |
+        ForEach-Object FullName
+    $manifest = Join-Path $PSScriptRoot 'src\app.manifest'
+    $compilerArgs = @(
+        '/nologo', '/target:winexe', '/optimize+', '/warnaserror+'
+        "/out:$compiled", "/win32manifest:$manifest"
+        '/reference:System.Drawing.dll', '/reference:System.Windows.Forms.dll'
+        '/reference:System.Net.Http.dll', '/reference:System.Web.Extensions.dll'
+        $metadata
+    ) + $sources
+    & $compiler @compilerArgs
+    if ($LASTEXITCODE -ne 0) {
+        throw "Compilation failed with exit code $LASTEXITCODE."
+    }
+
+    if (Test-Path -LiteralPath $executable -PathType Leaf) {
+        try {
+            [IO.File]::Replace($compiled, $executable, $previous)
+        } catch [IO.IOException] {
+            throw "Could not replace '$executable'. Close that version if it is running, then rebuild. $($_.Exception.Message)"
+        }
+    } else {
+        [IO.File]::Move($compiled, $executable)
+    }
+
+    $hostFolder = [Security.SecurityElement]::Escape($output)
+    @"
+<Configuration>
+  <MappedFolders>
+    <MappedFolder>
+      <HostFolder>$hostFolder</HostFolder>
+      <SandboxFolder>C:\IpWallpaper</SandboxFolder>
+      <ReadOnly>true</ReadOnly>
+    </MappedFolder>
+  </MappedFolders>
+  <LogonCommand>
+    <Command>C:\IpWallpaper\IpWallpaper.exe</Command>
+  </LogonCommand>
+</Configuration>
+"@ | Set-Content -LiteralPath (Join-Path $output 'Test in Windows Sandbox.wsb') -Encoding UTF8
+
+    Write-Output $executable
+} finally {
+    foreach ($file in @($metadata, $compiled, $previous)) {
+        if (Test-Path -LiteralPath $file) { Remove-Item -LiteralPath $file }
+    }
+    Remove-Item -LiteralPath $stage
 }
-Write-Output $executable

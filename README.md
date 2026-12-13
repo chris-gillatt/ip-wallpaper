@@ -4,9 +4,9 @@ IP Wallpaper shows your public IPv4 address in large type in the upper-right cor
 
 ## Try the app
 
-Double-click **Test in Windows Sandbox.wsb** to run the built app in Windows Sandbox. It maps `C:\git\ip-wallpaper\bin` read-only. If the folder is missing, build the app first.
+Run `IpWallpaper.exe` on Windows 11 or Windows 10 22H2. The executable is the only file needed to run the app. It uses the .NET Framework included with Windows and requires no administrator rights. Choose **Exit** from the tray menu to close it.
 
-For the host desktop, run `bin\IpWallpaper.exe`. If Smart App Control blocks the unsigned build, use the Windows Sandbox launcher. IP Wallpaper requires no administrator rights, and it starts only when launched. Choose **Exit** from the tray menu to close it.
+If Smart App Control blocks the unsigned executable, build the app and double-click **Test in Windows Sandbox.wsb** beside it. The launcher maps that version's build folder read-only. Regenerate the launcher by rebuilding if you move the folder.
 
 ## Check VPN status
 
@@ -26,3 +26,13 @@ From the repository root, run the following command in Windows PowerShell. The i
 ```powershell
 powershell.exe -NoProfile -ExecutionPolicy Bypass -File .\build.ps1
 ```
+
+The default version comes from [VERSION](VERSION). Each build puts the executable and a Windows Sandbox launcher in `build\<version>\`. The version is embedded in the executable's metadata. The generated files are ignored by Git.
+
+Use `-Version` for a one-off build.
+
+```powershell
+powershell.exe -NoProfile -ExecutionPolicy Bypass -File .\build.ps1 -Version 0.1.1
+```
+
+For a release, update and commit `VERSION` with the source changes, then build and test that version. Distribute `build\<version>\IpWallpaper.exe` as the release asset.
