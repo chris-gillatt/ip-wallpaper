@@ -27,12 +27,12 @@ From the repository root, run the following command in Windows PowerShell. The i
 powershell.exe -NoProfile -ExecutionPolicy Bypass -File .\build.ps1
 ```
 
-The default version comes from [VERSION](VERSION). Each build puts the executable and a Windows Sandbox launcher in `build\<version>\`. The version is embedded in the executable's metadata. The generated files are ignored by Git.
+The default version comes from [VERSION](VERSION). The project uses [Semantic Versioning](https://semver.org/), with `0.0.1` as the first release. Each build puts the executable and a Windows Sandbox launcher in `build\<version>\`. The full version appears in the product metadata. Git ignores the generated files.
 
 Use `-Version` for a one-off build.
 
 ```powershell
-powershell.exe -NoProfile -ExecutionPolicy Bypass -File .\build.ps1 -Version 0.1.1
+powershell.exe -NoProfile -ExecutionPolicy Bypass -File .\build.ps1 -Version 0.0.2-rc.1
 ```
 
-For a release, update and commit `VERSION` with the source changes, then build and test that version. Distribute `build\<version>\IpWallpaper.exe` as the release asset.
+For a release, update and commit `VERSION` with the source changes, build and test that version, then tag the commit as `v<version>`. Attach `build\<version>\IpWallpaper.exe` to the matching GitHub release so it can be downloaded on its own.

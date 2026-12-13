@@ -3,9 +3,14 @@
 )
 
 $ErrorActionPreference = 'Stop'
-if ($Version -notmatch '^(0|[1-9][0-9]{0,4})\.(0|[1-9][0-9]{0,4})\.(0|[1-9][0-9]{0,4})$' -or
-    ($Version.Split('.') | Where-Object { [int]$_ -gt 65534 })) {
-    throw 'Use a version in major.minor.patch format, with each number between 0 and 65534.'
+$number = '(?:0|[1-9][0-9]{0,4})'
+$prerelease = '(?:0|[1-9][0-9]*|[0-9]*[A-Za-z-][0-9A-Za-z-]*)'
+$identifier = '[0-9A-Za-z-]+'
+$pattern = "\A(?<core>$number\.$number\.$number)(?:-$prerelease(?:\.$prerelease)*)?(?:\+$identifier(?:\.$identifier)*)?\z"
+$parsed = [regex]::Match($Version, $pattern)
+$coreVersion = $parsed.Groups['core'].Value
+if (!$parsed.Success -or ($coreVersion.Split('.') | Where-Object { [int]$_ -gt 65534 })) {
+    throw 'Use a semantic version such as 0.0.1 or 0.0.2-rc.1. Windows version numbers must be between 0 and 65534.'
 }
 
 $compiler = Join-Path ([Runtime.InteropServices.RuntimeEnvironment]::GetRuntimeDirectory()) 'csc.exe'
@@ -27,8 +32,8 @@ try {
 using System.Reflection;
 [assembly: AssemblyTitle("IP Wallpaper")]
 [assembly: AssemblyProduct("IP Wallpaper")]
-[assembly: AssemblyVersion("$Version.0")]
-[assembly: AssemblyFileVersion("$Version.0")]
+[assembly: AssemblyVersion("$coreVersion.0")]
+[assembly: AssemblyFileVersion("$coreVersion.0")]
 [assembly: AssemblyInformationalVersion("$Version")]
 "@ | Set-Content -LiteralPath $metadata -Encoding UTF8
 
